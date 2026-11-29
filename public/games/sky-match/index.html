@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Match</title>
+  <style>
+    :root {
+      --sky-top: #7ec8ff;
+      --sky-bottom: #cfeaff;
+      --card: rgba(255, 255, 255, 0.85);
+      --ink: #173a5e;
+      --accent: #ff8c42;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+    /* Decorative clouds */
+    .cloud {
+      position: fixed;
+      background: rgba(255, 255, 255, 0.8);
+      border-radius: 999px;
+      filter: blur(2px);
+      z-index: 0;
+    }
+    .cloud::before, .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 50%;
+    }
+    .cloud.c1 { top: 8%; left: 6%; width: 120px; height: 40px; }
+    .cloud.c1::before { width: 50px; height: 50px; top: -20px; left: 18px; }
+    .cloud.c1::after { width: 60px; height: 60px; top: -28px; left: 50px; }
+    .cloud.c2 { top: 18%; right: 8%; width: 90px; height: 32px; }
+    .cloud.c2::before { width: 40px; height: 40px; top: -16px; left: 12px; }
+    .cloud.c2::after { width: 48px; height: 48px; top: -22px; left: 38px; }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      width: min(92vw, 460px);
+      background: var(--card);
+      border-radius: 24px;
+      padding: 28px 24px;
+      box-shadow: 0 16px 40px rgba(23, 58, 94, 0.18);
+      text-align: center;
+    }
+    h1 { margin: 0 0 4px; font-size: 2rem; }
+    .tagline { margin: 0 0 18px; opacity: 0.75; }
+
+    .score {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    .target {
+      font-size: 4rem;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+    .target-label { margin: 0 0 20px; opacity: 0.75; }
+
+    .choices {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+    }
+    .choice {
+      flex: 1;
+      font-size: 2.4rem;
+      min-height: 84px;
+      border: none;
+      border-radius: 18px;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(23, 58, 94, 0.14);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .choice:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(23,58,94,.2); }
+    .choice:focus-visible {
+      outline: 4px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .status {
+      margin-top: 20px;
+      min-height: 1.6em;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .hint { margin-top: 12px; font-size: 0.85rem; opacity: 0.6; }
+
+    /* Win overlay */
+    #win {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(126, 200, 255, 0.7);
+      backdrop-filter: blur(3px);
+    }
+    #win[hidden] { display: none; }
+    .win-card {
+      background: #fff;
+      border-radius: 24px;
+      padding: 36px 32px;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(23,58,94,.25);
+      width: min(90vw, 360px);
+    }
+    .win-card h2 { margin: 0 0 8px; font-size: 1.8rem; }
+    .win-card p { margin: 0 0 20px; opacity: 0.8; }
+    #play-again {
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 28px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
+    #play-again:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <div class="cloud c1" aria-hidden="true"></div>
+  <div class="cloud c2" aria-hidden="true"></div>
+
+  <main class="card">
+    <h1>Sky Match</h1>
+    <p class="tagline">Match the sky symbol to win!</p>
+
+    <div class="score" aria-label="Score">
+      Score: <span id="score">0</span> / 3
+    </div>
+
+    <p class="target-label">Find this:</p>
+    <div class="target" id="target" aria-live="polite">☀️</div>
+
+    <div class="choices" id="choices"></div>
+
+    <p class="status" id="status" aria-live="polite">Find the symbol that matches the target!</p>
+    <p class="hint">Tap a choice, or press 1 / 2 / 3.</p>
+  </main>
+
+  <div id="win" hidden role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="win-card">
+      <h2 id="win-title">You win! 🏆</h2>
+      <p>You matched all three sky symbols.</p>
+      <button id="play-again">Play again</button>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
